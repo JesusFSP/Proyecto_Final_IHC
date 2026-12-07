@@ -1,131 +1,254 @@
-# VampSurvWithVoiceAndHandGesture
+# Control Multimodal para Videojuegos
 
-Sistema de **Interacción Humano-Computador (IHC) y Accesibilidad** desarrollado en Python para controlar la computadora y jugar a **Vampire Survivors** (u otros títulos compatibles) sin necesidad de teclado ni ratón físico, combinando **Visión por Computador** y **Reconocimiento de Voz Inteligente**.
+Sistema de Interacción Humano-Computador (IHC) y accesibilidad que permite controlar un videojuego mediante visión por computador, gestos de la mano, reconocimiento de voz y simulación de teclado y ratón.
 
----
+El proyecto nació como una interfaz para **Vampire Survivors** y se amplió para funcionar como un controlador general. La implementación actual utiliza **Guild Wars 2** como caso de estudio en Linux mediante Steam/Proton.
 
-## Arquitectura del Proyecto
+## Integrantes
+
+| N.° | Integrante |
+|---:|---|
+| 1 | Nombre del integrante 1 |
+| 2 | Nombre del integrante 2 |
+| 3 | Nombre del integrante 3 |
+| 4 | Nombre del integrante 4 |
+| 5 | Nombre del integrante 5 |
+
+## Descripción
+
+Las interfaces naturales de usuario permiten interactuar con un sistema sin depender exclusivamente de periféricos mecánicos. En un videojuego de acción, el movimiento continuo y las acciones puntuales suelen requerir distintos controles. Este sistema distribuye la interacción entre dos canales:
+
+- La cámara detecta la posición y los gestos de la mano para controlar el cursor o el movimiento direccional.
+- El micrófono recibe comandos de voz para ejecutar acciones discretas.
+- Un módulo de salida convierte ambos tipos de entrada en eventos de teclado y ratón del sistema operativo.
+- Un HUD muestra el modo activo, el gesto detectado, el estado de pausa y el último comando reconocido.
+
+El sistema no accede a la memoria ni a la API interna del videojuego. Envía entradas simuladas como lo haría un teclado o un ratón convencional.
+
+## Objetivos
+
+- Diseñar una interfaz multimodal para mejorar la accesibilidad en videojuegos.
+- Evaluar el control gestual para movimiento continuo.
+- Evaluar el reconocimiento de voz para acciones discretas.
+- Mantener un freno de seguridad para liberar inmediatamente las entradas.
+- Probar la solución en Vampire Survivors y Guild Wars 2.
+- Analizar las limitaciones de ejecutar el sistema con Steam/Proton en Linux.
+
+## Arquitectura
 
 ```text
-├── main.py            # Punto de entrada, gestión de hilos y manejo seguro de Ctrl+C / --config
-├── config.py          # Configuración global (cámara 60 FPS, sensibilidad, ROI, carga de .env)
-├── state.py           # Estado compartido thread-safe entre hilos (AppState)
-├── gestos.py          # Visión por computador (MediaPipe Hands, suavizado adaptativo, 120 Hz, HUD)
-├── voz.py             # Captura y transcripción de voz (Vosk offline / Google Speech API)
-├── nlu.py             # Intérprete NLU con Gemini API y rotación automática de modelos por cuota
-├── launcher.py        # Selector interactivo de juego, auto-detección Steam y persistencia
-├── game.py            # Simulación de periféricos (PyDirectInput/PyAutoGUI/SetCursorPos) y comandos
-├── setup.bat          # Instalador automático todo-en-uno para Windows (CMD / PowerShell)
-├── setup.sh           # Instalador automático todo-en-uno para Git Bash, Linux y macOS
-├── testvoz.py         # Utilidad de diagnóstico rápido para micrófono y reconocimiento de voz
-├── runandawait.py     # Utilidad de prueba para síntesis de voz (Text-to-Speech)
-├── requirements.txt   # Dependencias del proyecto (Python 3.10 - 3.12)
-├── .env.example       # Plantilla de variables de entorno (copiar a .env para usar Gemini NLU)
-├── assets/            # Capturas de referencia y recursos del repositorio
-├── screenshots/       # Capturas tomadas por comando de voz durante la ejecución (gitignored)
-└── wheels/            # Instalador precompilado de PyAudio para Windows (Python 3.12)
+Camara web ──> OpenCV + MediaPipe Hands ──> gestos.py ──┐
+                                                         ├──> AppState ──> game.py ──> teclado/raton
+Microfono ──> Vosk / SpeechRecognition ──> voz.py ──────┘
+                                      └──> nlu.py / Gemini (opcional)
+
+main.py ──> ciclo de vida, HUD, cierre seguro y configuracion del juego
+launcher.py ──> ejecutable, Steam/Proton y user_config.json
 ```
 
----
+## Componentes
 
-## Características Principales
+| Archivo | Responsabilidad | Tecnología |
+|---|---|---|
+| `main.py` | Punto de entrada, argumentos, ciclo de vida y apagado seguro | `threading`, señales del sistema |
+| `config.py` | Parámetros de cámara, interacción, juego y variables `.env` | Python |
+| `state.py` | Estado compartido seguro entre cámara, voz y salida | `threading.Lock`, `Event` |
+| `gestos.py` | Landmarks, suavizado, gestos, joystick virtual y HUD | OpenCV, MediaPipe Hands |
+| `voz.py` | Captura, transcripción y respaldo de voz | Vosk, `sounddevice`, SpeechRecognition |
+| `nlu.py` | Interpretación opcional de frases naturales | Gemini API |
+| `launcher.py` | Configuración, detección y lanzamiento del juego | Steam, Proton, `psutil`, JSON |
+| `game.py` | Traducción a teclado, ratón, capturas y comandos | PyAutoGUI, PyDirectInput |
+| `setup.sh` / `setup.bat` | Instalación y verificación del entorno | Shell / Batch |
+| `testvoz.py` | Diagnóstico del micrófono y reconocimiento | Python |
 
-1. **Control Gestual Fluido y de Baja Latencia (60 FPS + Interpolador 120 Hz)**:
-   - Auto-detección de cámara con backend DirectShow (`CAP_DSHOW`) y formato `MJPG` en Windows.
-   - **Suavizado Adaptativo + Estabilización Anti-Desvío**: elimina micro-temblores en reposo, amortigua el desvío natural de los dedos al iniciar un pellizco y responde con agilidad al desplazarse.
-   - **Histéresis de Pellizco y Zona Activa (ROI)**: evita clics fantasmas y reduce la fatiga del brazo.
-   - **Modo Mouse** y **Modo Joystick Virtual (`WASD` / `Flechas`)** con detección de diagonales y pausa rápida (`[P]`).
-2. **Reconocimiento de Voz Híbrido (Offline + NLU con Gemini)**:
-   - Prioriza **Vosk** (procesamiento local offline con latencia < 50 ms) con respaldo automático en Google Web Speech API.
-   - **Coincidencia local instantánea** (`< 1 ms`) con diccionario fonético y tolerancia fuzzy.
-   - **Comprensión natural con Gemini API** (opcional, vía `.env`): interpreta frases naturales o transcripciones imprecisas y cuenta con **router dinámico de modelos** con enfriamiento automático por cuota.
-3. **Selector Flexible de Juego y Modo Libre Persistente**:
-   - Auto-detecta *Vampire Survivors* en bibliotecas comunes de Steam.
-   - Permite elegir cualquier ejecutable o trabajar en **Modo Libre** (guardado en `user_config.json` y modificable con `--config`).
-4. **Cierre Seguro Multiplataforma**:
-   - Tecla **`Q`**, botón **`[X]`** de la ventana o **`Ctrl + C`** en consola liberan automáticamente clics y teclas mantenidas.
+## Modos De Interacción
 
----
+### Modo Ratón
 
-## Instalación Rápida (Recomendada)
+El dedo índice mueve el cursor dentro de una zona activa (ROI). El pellizco entre pulgar e índice mantiene el clic izquierdo y el pellizco entre pulgar y dedo medio ejecuta un clic derecho.
 
-El proyecto incluye instaladores automáticos que verifican Python (`3.10`–`3.12`, recomendado **3.12** por compatibilidad con `mediapipe==0.10.14`), crean el entorno virtual `venv`, instalan PyAudio/dependencias, generan `.env` y precargan el modelo offline de Vosk.
+### Modo Joystick WASD
 
-### Opción A: Instalación Automática en 1 paso
+La inclinación de la mano activa `W`, `A`, `S` y `D`. Se admiten diagonales y una zona muerta central para evitar movimientos involuntarios. Es el modo recomendado para el movimiento de Guild Wars 2.
 
-**En Windows (PowerShell o CMD):**
-```powershell
-git clone https://github.com/Emilmrk/VampSurvWithVoiceAndHandGesture.git
-cd VampSurvWithVoiceAndHandGesture
-.\setup.bat
-```
+### Modo Joystick Flechas
 
-**En Git Bash / Linux / macOS:**
+Funciona igual que el modo WASD, pero utiliza las teclas direccionales configuradas.
+
+### Modo Libre
+
+Permite controlar el escritorio u otra aplicación sin abrir un juego automáticamente.
+
+## Gestos Y Atajos
+
+| Gesto o tecla | Acción |
+|---|---|
+| Mover el dedo índice | Mover cursor en modo ratón |
+| Pellizco pulgar + índice | Clic izquierdo sostenido o salto en joystick |
+| Pellizco pulgar + medio | Clic derecho |
+| Inclinar la mano | Movimiento cardinal o diagonal |
+| Palma abierta | Freno de seguridad: libera clics y teclas |
+| `M` | Alternar ratón, WASD y flechas |
+| `D` | Activar o desactivar arrastre |
+| `P` | Pausar o reanudar el control gestual |
+| `Q`, `X` o `Ctrl+C` | Cierre seguro |
+
+## Comandos De Voz
+
+El sistema intenta primero una coincidencia local rápida con tolerancia a errores fonéticos. Gemini es opcional y se utiliza para frases naturales no reconocidas localmente.
+
+| Categoría | Comandos |
+|---|---|
+| Juego | `abrir juego`, `cerrar juego` |
+| Modos | `modo ratón`, `modo teclado`, `modo flechas`, `cambiar modo` |
+| Movimiento | `arriba`, `abajo`, `izquierda`, `derecha`, `mover`, `detener` |
+| Guild Wars 2 | `saltar`, `esquivar`, `interactuar`, `habilidad 1` a `habilidad 5` |
+| Acciones | `clic`, `clic derecho`, `doble clic`, `espacio`, `enter`, `escape`, `captura` |
+| Sistema | `salir del programa` |
+
+Las direcciones de voz respetan el modo activo. En modo WASD, `arriba` corresponde a `W`; en modo flechas, corresponde a la flecha arriba.
+
+## Guild Wars 2 En Linux
+
+Guild Wars 2 se ejecuta mediante Steam/Proton. El AppID utilizado es `1284210` y la aplicación abre el juego con:
+
 ```bash
-git clone https://github.com/Emilmrk/VampSurvWithVoiceAndHandGesture.git
-cd VampSurvWithVoiceAndHandGesture
-bash setup.sh
+steam -applaunch 1284210
 ```
 
-### Opción B: Instalación Manual (paso a paso)
+La ruta utilizada durante las pruebas es:
 
-```powershell
-# 1. Crear y activar entorno virtual con Python 3.12
-py -3.12 -m venv venv
-.\venv\Scripts\Activate.ps1
-
-# 2. (Windows) Instalar PyAudio precompilado e instalar dependencias
-pip install .\wheels\PyAudio-0.2.14-cp312-cp312-win_amd64.whl
-pip install -r requirements.txt
-
-# 3. Configurar comprensión natural opcional con Gemini API
-Copy-Item .env.example .env
+```text
+/media/jesus/Mis Archivos/Juegos/steamapps/common/Guild Wars 2/Gw2-64.exe
 ```
 
-Edita `.env` si deseas habilitar interpretación natural con tu clave gratuita de [Google AI Studio](https://aistudio.google.com/apikey):
-```env
-GEMINI_API_KEY=tu_clave_de_api_aqui
-GEMINI_MODEL=auto
-```
-*(El archivo `.env` está protegido por `.gitignore` para no exponer credenciales).*
+Configuración del juego:
 
----
+```bash
+venv/bin/python main.py --config
+```
+
+Selecciona la opción `1` e introduce la ruta del ejecutable. Para el movimiento se recomienda configurar `W`, `A`, `S`, `D`; para las acciones se utilizan por defecto `Espacio`, `F`, `V` y las teclas `1` a `5`.
+
+Se recomienda utilizar Guild Wars 2 en modo ventana o ventana sin bordes. Las pruebas deben realizarse con el usuario presente, sin macros, combate automático, farmeo automático ni ejecución desatendida, respetando las reglas de ArenaNet.
+
+## Instalación
+
+### Linux, macOS o Git Bash
+
+```bash
+bash setup.sh --no-prompt
+```
+
+El instalador crea `venv`, instala las dependencias, genera `.env` y descarga el modelo español de Vosk.
+
+En Linux, Vosk y `sounddevice` son el motor de voz principal. PyAudio queda opcional porque requiere las cabeceras de PortAudio para compilar el respaldo de Google Speech:
+
+```bash
+sudo apt-get install -y portaudio19-dev python3-tk
+```
+
+### Windows
+
+```bat
+setup.bat
+```
+
+Se recomienda Python 3.12. La versión de MediaPipe utilizada debe estar entre `0.10.15` y `0.10.x`.
 
 ## Ejecución
 
-```powershell
-# Iniciar el sistema completo (con el entorno virtual)
-.\venv\Scripts\python.exe main.py
-
-# Forzar el menú de selección de juego o cambiar entre Modo Libre y ejecutable
-.\venv\Scripts\python.exe main.py --config
-
-# Probar únicamente el micrófono y el reconocimiento de voz
-.\venv\Scripts\python.exe testvoz.py
+```bash
+venv/bin/python main.py
 ```
 
----
+Para cambiar el juego o activar Modo Libre:
 
-## Guía de Controles
+```bash
+venv/bin/python main.py --config
+```
 
-### Gestos de la Mano y Atajos en Ventana
-| Gesto / Atajo | Modo | Acción |
-| :--- | :--- | :--- |
-| **Mover dedo índice** | Mouse | Desplaza el cursor dentro de la Zona Activa (ROI). |
-| **Inclinar la mano** | Joystick (`WASD`/`Flechas`) | Activa movimiento direccional y diagonales fuera de la zona muerta. |
-| **Pellizco (Pulgar + Índice)** | Mouse / Joystick | Clic izquierdo sostenido (arrastre) / Tecla `Espacio` en Joystick. |
-| **Pellizco (Pulgar + Medio)** | Mouse | Clic derecho (menús o cofres). |
-| **Palma Abierta (5 dedos)** | Todos | **Freno de seguridad**: suelta al instante cualquier clic o tecla activa. |
-| **Tecla `M`** (en ventana) | — | Alterna entre **Modo Mouse**, **Modo WASD** y **Modo Flechas**. |
-| **Tecla `D`** (en ventana) | — | Activa o desactiva manualmente el **Modo Arrastre**. |
-| **Tecla `P`** (en ventana) | — | **Pausa / Reanuda** el envío de clics, teclas y cursor sin cerrar la cámara. |
-| **Tecla `Q` / `[X]` / `Ctrl+C`** | — | Cierra el programa de forma segura sin necesidad de voz. |
+Si el panel se congela y `Ctrl+C` no llega a la terminal, abre otra terminal y ejecuta:
 
-### Comandos de Voz
-| Categoría | Comandos directos | Ejemplos naturales (con Gemini `.env`) |
-| :--- | :--- | :--- |
-| **Juego** | `"abrir juego"`, `"cerrar juego"` | *"inicia el juego"*, *"cierra vampire survivors"* |
-| **Modos** | `"modo ratón"`, `"modo teclado"`, `"modo flechas"`, `"cambiar modo"` | *"quiero usar las flechitas"*, *"siguiente modo"* |
-| **Movimiento** | `"mover"`, `"detener"`, `"arriba"`, `"abajo"`, `"izquierda"`, `"derecha"` | *"suelta el mouse"*, *"muévete hacia la derecha"* |
-| **Acciones** | `"clic"`, `"clic derecho"`, `"doble clic"`, `"espacio"`, `"enter"`, `"escape"`, `"captura"` | *"pausa el juego"*, *"clic secundario"*, *"saca una foto"* |
-| **Sistema** | `"salir del programa"` | *"cierra la aplicación"* |
+```bash
+venv/bin/python main.py --stop
+```
+
+Este comando detiene únicamente el controlador y libera la cámara; no cierra Steam ni Guild Wars 2.
+
+Para probar solo el reconocimiento de voz:
+
+```bash
+venv/bin/python testvoz.py
+```
+
+## Configuración
+
+La configuración personal se guarda en `user_config.json`, excluido del repositorio. Permite modificar la ruta, el modo de lanzamiento, el AppID de Steam, las teclas de movimiento y las acciones.
+
+Las acciones predeterminadas para Guild Wars 2 son:
+
+```json
+{
+  "jump": "space",
+  "interact": "f",
+  "dodge": "v",
+  "skill_1": "1",
+  "skill_2": "2",
+  "skill_3": "3",
+  "skill_4": "4",
+  "skill_5": "5"
+}
+```
+
+La resolución de cámara predeterminada es `640x480` a `30 FPS` para mantener la interfaz fluida junto con Proton. Puede modificarse en `.env`:
+
+```env
+CAMERA_WIDTH=640
+CAMERA_HEIGHT=480
+TARGET_FPS=30
+```
+
+Gemini es opcional:
+
+```env
+GEMINI_API_KEY=tu_clave
+GEMINI_MODEL=auto
+```
+
+## Seguridad Y Estabilidad
+
+- La palma abierta libera de inmediato clics y teclas mantenidas.
+- `P` pausa el envío de eventos sin cerrar la cámara.
+- `Q`, `X`, `Ctrl+C` y `main.py --stop` detienen el controlador.
+- La ventana OpenCV se ejecuta en el hilo principal para evitar bloqueos al cambiar el foco con Proton.
+- Las entradas se envían como teclado y ratón; no se accede a memoria ni APIs internas del juego.
+- `screenshots/`, `.env`, `user_config.json`, `.controller.pid` y el entorno virtual no se suben al repositorio.
+
+## Estado Del Proyecto
+
+Implementado:
+
+- Control gestual por cámara.
+- Control de cursor, clics y joystick virtual.
+- Reconocimiento offline con Vosk.
+- Comandos de voz para Guild Wars 2.
+- Configuración general para otros juegos.
+- Lanzamiento mediante Steam/Proton.
+- Cierre seguro y comando externo `--stop`.
+
+Pendiente para la evaluación final:
+
+- Realizar pruebas prolongadas dentro de Guild Wars 2.
+- Medir precisión, latencia, errores y fatiga del usuario.
+- Grabar la demostración del sistema.
+- Completar los nombres de los cinco integrantes.
+- Redactar las conclusiones con los resultados experimentales.
+
+## Referencias
+
+1. F. Zhang et al., “MediaPipe Hands: On-device real-time hand tracking”, arXiv:2006.10214, 2020.
+2. G. Bradski, “The OpenCV Library”, Dr. Dobb’s Journal of Software Tools, 2000.
+3. Alpha Cephei, “Vosk Offline Speech Recognition API”. https://alphacephei.com/vosk/
+4. Google, “Gemini API documentation”. https://ai.google.dev/
+5. Emilmrk, “VampSurvWithVoiceAndHandGesture”. https://github.com/Emilmrk/VampSurvWithVoiceAndHandGesture

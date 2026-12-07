@@ -23,6 +23,12 @@ def cargar_config_usuario() -> dict:
                 app_state.game_path = data["game_path"] or ""
             if data.get("control_mode") in ("mouse", "wasd", "arrows"):
                 app_state.control_mode = data["control_mode"]
+            if data.get("launch_mode") in ("auto", "executable", "steam"):
+                app_state.launch_mode = data["launch_mode"]
+            if data.get("steam_app_id"):
+                app_state.steam_app_id = data["steam_app_id"]
+            app_state.set_action_keys(data.get("action_keys", {}))
+            app_state.set_movement_keys(data.get("movement_keys", {}))
             return data
         except Exception as e:
             print(f"[CONFIG] No se pudo leer {config.USER_CONFIG_FILE}: {e}")
@@ -37,6 +43,10 @@ def guardar_config_usuario(free_mode: bool = False):
                 "game_path": app_state.game_path,
                 "control_mode": app_state.control_mode,
                 "free_mode": free_mode,
+                "launch_mode": app_state.launch_mode,
+                "steam_app_id": app_state.steam_app_id,
+                "action_keys": app_state.get_action_config(),
+                "movement_keys": app_state.get_movement_config(),
             }, f, indent=2, ensure_ascii=False)
     except Exception as e:
         print(f"[CONFIG] No se pudo guardar {config.USER_CONFIG_FILE}: {e}")
@@ -59,9 +69,11 @@ def buscar_rutas_steam_comunes() -> str | None:
                 if os.path.exists(candidato):
                     return candidato
     else:
-        candidato = os.path.expanduser("~/.local/share/Steam/steamapps/common/Vampire Survivors/VampireSurvivors.exe")
-        if os.path.exists(candidato):
-            return candidato
+        raices = [config.STEAM_LIBRARY_ROOT, os.path.expanduser("~/.local/share/Steam")]
+        for raiz in raices:
+            candidato = os.path.join(raiz, "steamapps", "common", "Guild Wars 2", "Gw2-64.exe")
+            if os.path.exists(candidato):
+                return candidato
     return None
 
 
@@ -104,6 +116,7 @@ def verificar_o_configurar_juego(forzar_menu: bool = False) -> bool:
         if encontrado:
             print(f"[JUEGO] Auto-detectado en: {encontrado}")
             app_state.game_path = encontrado
+            app_state.launch_mode = "auto"
             guardar_config_usuario(free_mode=False)
             return True
 
@@ -170,11 +183,11 @@ def verificar_o_configurar_juego(forzar_menu: bool = False) -> bool:
 def is_process_running(process_name: str | None = None) -> bool:
     """Comprueba si el proceso del juego está en ejecución."""
     objetivo = process_name or app_state.process_name
-    if not objetivo:
-        return False
+    aliases = {objetivo.lower()} if objetivo else set()
+    aliases.update({"gw2-64.exe", "gw2.exe"})
     for proc in psutil.process_iter(["name"]):
         try:
-            if proc.info["name"] and proc.info["name"].lower() == objetivo.lower():
+            if proc.info["name"] and proc.info["name"].lower() in aliases:
                 return True
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
@@ -185,19 +198,38 @@ def open_game():
     """Lanza el ejecutable configurado si existe y no está corriendo."""
     ruta = app_state.game_path
     proceso = app_state.process_name
+    if is_process_running(proceso):
+        print(f"[JUEGO] '{proceso}' ya está en ejecución.")
+        return
+
+    es_guild_wars = proceso.lower() in ("gw2-64.exe", "gw2.exe")
+    usar_steam = app_state.launch_mode == "steam" or (
+        app_state.launch_mode == "auto" and sys.platform != "win" and es_guild_wars
+    )
+    if usar_steam:
+        comando = ["steam", "-applaunch", app_state.steam_app_id]
+        try:
+            subprocess.Popen(
+                comando,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            print(f"[JUEGO] Abriendo Guild Wars 2 mediante Steam (AppID {app_state.steam_app_id}).")
+        except Exception as e:
+            print(f"[JUEGO ERROR] No se pudo abrir Steam: {e}")
+        return
+
     if not ruta or not os.path.exists(ruta):
         print(f"[JUEGO] No hay un ejecutable válido configurado ({ruta or 'Modo Libre'}).")
         print("[JUEGO] Inicia con 'python main.py --config' para elegir otro juego.")
         return
 
-    if not is_process_running(proceso):
-        try:
-            subprocess.Popen(ruta, cwd=os.path.dirname(ruta) or None)
-            print(f"[JUEGO] Abriendo: {ruta}")
-        except Exception as e:
-            print(f"[JUEGO ERROR] No se pudo abrir {ruta}: {e}")
-    else:
-        print(f"[JUEGO] '{proceso}' ya está en ejecución.")
+    try:
+        subprocess.Popen(ruta, cwd=os.path.dirname(ruta) or None)
+        print(f"[JUEGO] Abriendo: {ruta}")
+    except Exception as e:
+        print(f"[JUEGO ERROR] No se pudo abrir {ruta}: {e}")
 
 
 def close_game():

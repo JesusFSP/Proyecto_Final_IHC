@@ -31,9 +31,10 @@ _cargar_env_local(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env
 # ==========================================
 CAMERA_INDEX = int(os.environ.get("CAMERA_INDEX", 0))
 # Resolución recomendada para tu Logitech Pro (720p a 60fps da el mejor equilibrio latencia/resolución)
-CAMERA_WIDTH = int(os.environ.get("CAMERA_WIDTH", 1280))
-CAMERA_HEIGHT = int(os.environ.get("CAMERA_HEIGHT", 720))
-TARGET_FPS = int(os.environ.get("TARGET_FPS", 60))
+# 640x480@30 keeps the gesture HUD responsive while a Proton game is running.
+CAMERA_WIDTH = int(os.environ.get("CAMERA_WIDTH", 640))
+CAMERA_HEIGHT = int(os.environ.get("CAMERA_HEIGHT", 480))
+TARGET_FPS = int(os.environ.get("TARGET_FPS", 30))
 
 # En Windows, usar backend DirectShow para habilitar 60 FPS reales y menor latencia
 USE_DSHOW = sys.platform.startswith("win")
@@ -71,9 +72,37 @@ MIN_TRACKING_CONFIDENCE = 0.7
 # CONFIGURACIÓN DE JUEGO Y COMANDOS
 # ==========================================
 USER_CONFIG_FILE = "user_config.json"
-DEFAULT_GAME_PATH_WIN = r"C:\Program Files (x86)\Steam\steamapps\common\Vampire Survivors\VampireSurvivors.exe"
-GAME_PATH = os.environ.get("VAMPIRE_SURVIVORS_PATH", DEFAULT_GAME_PATH_WIN)
+DEFAULT_GAME_PATH_WIN = r"C:\Program Files (x86)\Steam\steamapps\common\Guild Wars 2\Gw2-64.exe"
+DEFAULT_GAME_PATH_LINUX = os.path.expanduser(
+    os.environ.get(
+        "GAME_PATH_LINUX",
+        "/media/jesus/Mis Archivos/Juegos/steamapps/common/Guild Wars 2/Gw2-64.exe",
+    )
+)
+GAME_PATH = os.environ.get(
+    "GAME_PATH",
+    DEFAULT_GAME_PATH_WIN if sys.platform.startswith("win") else DEFAULT_GAME_PATH_LINUX,
+)
 PROCESS_NAME = os.path.basename(GAME_PATH)
+STEAM_APP_ID = os.environ.get("STEAM_APP_ID", "1284210")
+STEAM_LIBRARY_ROOT = os.environ.get("STEAM_LIBRARY_ROOT", "/media/jesus/Mis Archivos/Juegos")
+LAUNCH_MODE = os.environ.get("LAUNCH_MODE", "auto")
+
+# Acciones de Guild Wars 2. Se pueden reemplazar desde user_config.json.
+DEFAULT_ACTION_KEYS = {
+    "jump": "space",
+    "interact": "f",
+    "dodge": "v",
+    "skill_1": "1",
+    "skill_2": "2",
+    "skill_3": "3",
+    "skill_4": "4",
+    "skill_5": "5",
+}
+DEFAULT_MOVEMENT_KEYS = {
+    "wasd": {"up": "w", "down": "s", "left": "a", "right": "d"},
+    "arrows": {"up": "up", "down": "down", "left": "left", "right": "right"},
+}
 
 # ==========================================
 # MOTOR DE ENTRADA (Simulación de teclado/ratón)

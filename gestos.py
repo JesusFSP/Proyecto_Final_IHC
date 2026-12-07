@@ -25,7 +25,7 @@ from game import (
     cycle_control_mode,
 )
 
-WINDOW_NAME = "Control Gestual - Vampire Survivors"
+WINDOW_NAME = "Control Gestual - Juegos de PC"
 
 
 def es_wsl() -> bool:
@@ -63,6 +63,7 @@ def inicializar_camara():
             temp_cap.release()
 
     if cap is None:
+        app_state.camera_failed.set()
         print("\n" + "=" * 65)
         print("[ERROR CRÍTICO] No se detectó ninguna cámara de video disponible.")
         if es_wsl():
@@ -70,6 +71,8 @@ def inicializar_camara():
             print("Ejecuta el proyecto directamente en Windows desde PowerShell: python main.py")
         print("=" * 65 + "\n")
         return None
+
+    app_state.camera_ready.set()
 
     # Forzar MJPG antes de resolución/FPS para desbloquear 60 FPS reales en Windows DirectShow
     cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
@@ -223,11 +226,10 @@ def _procesar_modo_joystick(
     y activando las teclas direccionales correspondientes (WASD o Flechas).
     Retorna la etiqueta descriptiva del gesto actual.
     """
-    key_map = (
-        {"up": "w", "down": "s", "left": "a", "right": "d"}
-        if modo_actual == "wasd"
-        else {"up": "up", "down": "down", "left": "left", "right": "right"}
-    )
+    key_map = {
+        direction: app_state.get_movement_key(direction, modo_actual)
+        for direction in ("up", "down", "left", "right")
+    }
 
     center_x, center_y = center
     dx = middle_mcp[0] - center_x
@@ -260,7 +262,7 @@ def _procesar_modo_joystick(
     if is_left_pinching:
         cv2.line(frame, thumb_tip, index_tip, (0, 255, 0), 3)
         if not mouse_state["left_pinch"]:
-            press_key("space")
+            press_key(app_state.get_action_key("jump"))
         mouse_state["left_pinch"] = True
     else:
         mouse_state["left_pinch"] = False
@@ -341,12 +343,12 @@ def _manejar_tecla_ventana(key: int, stop_event, paused_event, mouse_state: dict
     return True
 
 
-def reconocer_gestos(stop_event=None):
+def reconocer_gestos(stop_event=None, camara=None):
     """Bucle principal de procesamiento de visión computacional y control gestual."""
     if stop_event is None:
         stop_event = app_state.stop_event
 
-    cap = inicializar_camara()
+    cap = camara or inicializar_camara()
     if cap is None:
         stop_event.set()
         return

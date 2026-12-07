@@ -73,6 +73,11 @@ if ! "$VENV_PY" -m pip install -r requirements.txt; then
     exit 1
 fi
 
+if [ "$IS_WINDOWS" = "0" ]; then
+    echo "      Linux: Vosk + sounddevice sera el motor de voz principal."
+    echo "      PyAudio queda opcional; instala portaudio19-dev para activar Google Speech."
+fi
+
 echo "[4/5] Configurando variables de entorno (.env)..."
 if [ ! -f ".env" ] && [ -f ".env.example" ]; then
     cp ".env.example" ".env"

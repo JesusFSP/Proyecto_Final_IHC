@@ -78,6 +78,9 @@ def hold_key_duration(key_name: str, duration: float = config.VOICE_KEY_HOLD_SEC
     if input_engine is None:
         return
 
+    if key_name in ("up", "down", "left", "right"):
+        key_name = app_state.get_movement_key(key_name)
+
     def _worker():
         try:
             input_engine.keyDown(key_name)
@@ -244,6 +247,14 @@ def _ejecutar_accion_canonica(accion: str) -> bool:
         press_key("enter")
     elif accion == "escape":
         press_key("esc")
+    elif accion == "saltar":
+        press_key(app_state.get_action_key("jump"))
+    elif accion == "interactuar":
+        press_key(app_state.get_action_key("interact"))
+    elif accion == "esquivar":
+        press_key(app_state.get_action_key("dodge"))
+    elif accion.startswith("skill_"):
+        press_key(app_state.get_action_key(accion))
     elif accion == "captura":
         take_screenshot()
     return True
@@ -260,6 +271,11 @@ _DICCIONARIO_FONETICO = {
     "espacio": "espacio", "despacio": "espacio", "atacar": "espacio", "saltar": "espacio", "brincar": "espacio",
     "enter": "enter", "entrar": "enter", "aceptar": "enter", "seleccionar": "enter", "confirmar": "enter",
     "escape": "escape", "pausa": "escape", "pausar": "escape", "menu": "escape", "cancelar": "escape",
+    "saltar": "saltar", "salta": "saltar", "brinco": "saltar",
+    "interactuar": "interactuar", "interactua": "interactuar", "hablar": "interactuar",
+    "esquivar": "esquivar", "esquiva": "esquivar", "rodar": "esquivar",
+    "habilidad": "skill_1", "habilidad1": "skill_1", "habilidad2": "skill_2",
+    "habilidad3": "skill_3", "habilidad4": "skill_4", "habilidad5": "skill_5",
     "captura": "captura", "foto": "captura", "screenshot": "captura",
 }
 
@@ -274,9 +290,15 @@ def _detectar_accion_local(comando: str) -> str | None:
     """Coincidencia rápida sin red (<1 ms) con tolerancia a sinónimos y errores fonéticos leves."""
     cmd = _normalizar_texto(comando)
 
-    if "abrir juego" in cmd or "iniciar juego" in cmd or "abre el juego" in cmd:
+    frases_abrir = ("abrir juego", "iniciar juego", "abre el juego")
+    frases_cerrar = ("cerrar juego", "terminar juego", "cierra el juego")
+    if any(p in cmd for p in frases_abrir) or any(
+        difflib.SequenceMatcher(None, cmd, p).ratio() >= 0.78 for p in frases_abrir
+    ):
         return "abrir_juego"
-    if "cerrar juego" in cmd or "terminar juego" in cmd or "cierra el juego" in cmd:
+    if any(p in cmd for p in frases_cerrar) or any(
+        difflib.SequenceMatcher(None, cmd, p).ratio() >= 0.78 for p in frases_cerrar
+    ):
         return "cerrar_juego"
     if "salir" in cmd and any(w in cmd for w in ("programa", "aplicacion", "sistema")):
         return "salir_programa"
@@ -288,6 +310,15 @@ def _detectar_accion_local(comando: str) -> str | None:
         return "modo_wasd"
     if any(p in cmd for p in ("modo flechas", "las flechitas", "usar flechas")):
         return "modo_flechas"
+    if any(p in cmd for p in ("saltar", "salta", "hacer un salto")):
+        return "saltar"
+    if any(p in cmd for p in ("interactuar", "interactua", "hablar con")):
+        return "interactuar"
+    if any(p in cmd for p in ("esquivar", "esquiva", "hacer una voltereta")):
+        return "esquivar"
+    for numero in range(1, 6):
+        if any(p in cmd for p in (f"habilidad {numero}", f"skill {numero}", f"ataque {numero}")):
+            return f"skill_{numero}"
     if any(p in cmd for p in ("doble clic", "doble click")):
         return "doble_clic"
     if any(p in cmd for p in ("clic derecho", "click derecho", "boton derecho")):

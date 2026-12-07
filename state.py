@@ -11,6 +11,8 @@ class AppState:
     def __init__(self):
         self._lock = threading.Lock()
         self.stop_event = threading.Event()
+        self.camera_ready = threading.Event()
+        self.camera_failed = threading.Event()
 
         # Modo arrastre (clic izquierdo sostenido continuo)
         self._modo_arrastre = False
@@ -27,6 +29,12 @@ class AppState:
         # Ruta y proceso del juego seleccionado
         self._game_path = config.GAME_PATH
         self._process_name = os.path.basename(config.GAME_PATH)
+        self._launch_mode = config.LAUNCH_MODE
+        self._steam_app_id = config.STEAM_APP_ID
+        self._action_keys = dict(config.DEFAULT_ACTION_KEYS)
+        self._movement_keys = {
+            mode: dict(keys) for mode, keys in config.DEFAULT_MOVEMENT_KEYS.items()
+        }
 
         # Último comando de voz detectado
         self.ultimo_comando = "Ninguno"
@@ -85,6 +93,63 @@ class AppState:
     def process_name(self) -> str:
         with self._lock:
             return self._process_name
+
+    @property
+    def launch_mode(self) -> str:
+        with self._lock:
+            return self._launch_mode
+
+    @launch_mode.setter
+    def launch_mode(self, mode: str):
+        with self._lock:
+            if mode in ("auto", "executable", "steam"):
+                self._launch_mode = mode
+
+    @property
+    def steam_app_id(self) -> str:
+        with self._lock:
+            return self._steam_app_id
+
+    @steam_app_id.setter
+    def steam_app_id(self, app_id: str):
+        with self._lock:
+            self._steam_app_id = str(app_id)
+
+    def set_action_keys(self, keys: dict):
+        with self._lock:
+            for name, key in keys.items():
+                if name in self._action_keys and isinstance(key, str) and key.strip():
+                    self._action_keys[name] = key.strip().lower()
+
+    def get_action_key(self, name: str) -> str:
+        with self._lock:
+            return self._action_keys.get(name, name)
+
+    def set_movement_keys(self, keys: dict):
+        with self._lock:
+            for mode in ("wasd", "arrows"):
+                if isinstance(keys.get(mode), dict):
+                    for direction in ("up", "down", "left", "right"):
+                        value = keys[mode].get(direction)
+                        if isinstance(value, str) and value.strip():
+                            self._movement_keys[mode][direction] = value.strip().lower()
+
+    def get_movement_key(self, direction: str, mode: str | None = None) -> str:
+        with self._lock:
+            selected_mode = mode or self._control_mode
+            if selected_mode == "mouse":
+                selected_mode = "wasd"
+            return self._movement_keys.get(selected_mode, self._movement_keys["wasd"]).get(
+                direction, direction
+            )
+
+    def get_action_config(self) -> dict:
+        with self._lock:
+            return dict(self._action_keys)
+
+    def get_movement_config(self) -> dict:
+        with self._lock:
+            return {mode: dict(keys) for mode, keys in self._movement_keys.items()}
 
     def get_held_keys(self) -> set:
         with self._lock:
