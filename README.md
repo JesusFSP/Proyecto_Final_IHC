@@ -8,7 +8,7 @@ El proyecto nació como una interfaz para **Vampire Survivors** y se amplió par
 
 | N.° | Integrante |
 |---:|---|
-| 1 | Nombre del integrante 1 |
+| 1 | Silva Pino Jesus Francisco |
 | 2 | Nombre del integrante 2 |
 | 3 | Nombre del integrante 3 |
 | 4 | Nombre del integrante 4 |
