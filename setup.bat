@@ -8,6 +8,7 @@ echo =====================================================================
 echo.
 
 cd /d "%~dp0"
+set "PYTHONPATH=%CD%\src"
 
 set "PY_CMD="
 py -3.12 -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)" >nul 2>&1
@@ -106,9 +107,9 @@ echo =====================================================================
 echo   INSTALACION COMPLETADA CON EXITO
 echo =====================================================================
 echo   Para iniciar el sistema:
-echo     .\venv\Scripts\python.exe main.py
+echo     .\venv\Scripts\python.exe src\main.py
 echo.
 echo   Para elegir o cambiar el juego / activar Modo Libre:
-echo     .\venv\Scripts\python.exe main.py --config
+echo     .\venv\Scripts\python.exe src\main.py --config
 echo =====================================================================
 endlocal

@@ -4,6 +4,8 @@ Configuración global del sistema de control por gestos y voz.
 import os
 import sys
 
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 def _cargar_env_local(ruta_env: str = ".env"):
     """Carga variables desde .env sin requerir dependencias externas."""
@@ -24,13 +26,12 @@ def _cargar_env_local(ruta_env: str = ".env"):
         pass
 
 
-_cargar_env_local(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+_cargar_env_local(os.path.join(PROJECT_ROOT, ".env"))
 
 # ==========================================
 # CONFIGURACIÓN DE LA CÁMARA (LOGITECH PRO)
 # ==========================================
 CAMERA_INDEX = int(os.environ.get("CAMERA_INDEX", 0))
-# Resolución recomendada para tu Logitech Pro (720p a 60fps da el mejor equilibrio latencia/resolución)
 # 640x480@30 keeps the gesture HUD responsive while a Proton game is running.
 CAMERA_WIDTH = int(os.environ.get("CAMERA_WIDTH", 640))
 CAMERA_HEIGHT = int(os.environ.get("CAMERA_HEIGHT", 480))
@@ -71,7 +72,8 @@ MIN_TRACKING_CONFIDENCE = 0.7
 # ==========================================
 # CONFIGURACIÓN DE JUEGO Y COMANDOS
 # ==========================================
-USER_CONFIG_FILE = "user_config.json"
+USER_CONFIG_FILE = os.path.join(PROJECT_ROOT, "user_config.json")
+SCREENSHOTS_DIR = os.path.join(PROJECT_ROOT, "screenshots")
 DEFAULT_GAME_PATH_WIN = r"C:\Program Files (x86)\Steam\steamapps\common\Guild Wars 2\Gw2-64.exe"
 DEFAULT_GAME_PATH_LINUX = os.path.expanduser(
     os.environ.get(

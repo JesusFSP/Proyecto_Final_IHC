@@ -101,7 +101,7 @@ else
     echo "[AVISO] No se pudo descargar el modelo offline de Vosk (usara Google Speech si hay internet)."
 fi
 
-"$VENV_PY" -c "import config, state, launcher, game, gestos, voz, nlu; print('[OK] Todos los modulos verificados correctamente.')"
+PYTHONPATH="$SCRIPT_DIR/src" "$VENV_PY" -c "import config, state, launcher, game, gestos, voz, nlu; print('[OK] Todos los modulos verificados correctamente.')"
 
 echo ""
 echo "====================================================================="
@@ -114,8 +114,8 @@ if [ "$IS_WINDOWS" = "1" ]; then
     echo "    ./venv/Scripts/python.exe main.py --config"
 else
     echo "  Para iniciar el sistema:"
-    echo "    ./venv/bin/python main.py"
+    echo "    ./venv/bin/python src/main.py"
     echo "  Para elegir o cambiar el juego / activar Modo Libre:"
-    echo "    ./venv/bin/python main.py --config"
+    echo "    ./venv/bin/python src/main.py --config"
 fi
 echo "====================================================================="

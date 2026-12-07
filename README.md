@@ -37,29 +37,54 @@ El sistema no accede a la memoria ni a la API interna del videojuego. Envía ent
 ## Arquitectura
 
 ```text
-Camara web ──> OpenCV + MediaPipe Hands ──> gestos.py ──┐
-                                                         ├──> AppState ──> game.py ──> teclado/raton
-Microfono ──> Vosk / SpeechRecognition ──> voz.py ──────┘
-                                      └──> nlu.py / Gemini (opcional)
+Camara web ──> OpenCV + MediaPipe Hands ──> src/gestos.py ──┐
+                                                          ├──> AppState ──> game.py ──> teclado/raton
+Microfono ──> Vosk / SpeechRecognition ──> src/voz.py ──────┘
+                                      └──> src/nlu.py / Gemini (opcional)
 
-main.py ──> ciclo de vida, HUD, cierre seguro y configuracion del juego
-launcher.py ──> ejecutable, Steam/Proton y user_config.json
+src/main.py ──> ciclo de vida, HUD, cierre seguro y configuracion del juego
+src/launcher.py ──> ejecutable, Steam/Proton y user_config.json
+```
+
+## Estructura Del Proyecto
+
+```text
+./
+├── src/                    # Codigo principal de la aplicacion
+│   ├── main.py
+│   ├── config.py
+│   ├── state.py
+│   ├── gestos.py
+│   ├── voz.py
+│   ├── nlu.py
+│   ├── launcher.py
+│   └── game.py
+├── tests/                  # Diagnosticos y pruebas de entrada
+│   └── testvoz.py
+├── scripts/                # Utilidades auxiliares
+│   └── runandawait.py
+├── assets/                 # Capturas y recursos de referencia
+├── wheels/                 # Paquetes precompilados para Windows
+├── requirements.txt
+├── setup.sh / setup.bat
+├── .env.example
+└── README.md
 ```
 
 ## Componentes
 
 | Archivo | Responsabilidad | Tecnología |
 |---|---|---|
-| `main.py` | Punto de entrada, argumentos, ciclo de vida y apagado seguro | `threading`, señales del sistema |
-| `config.py` | Parámetros de cámara, interacción, juego y variables `.env` | Python |
-| `state.py` | Estado compartido seguro entre cámara, voz y salida | `threading.Lock`, `Event` |
-| `gestos.py` | Landmarks, suavizado, gestos, joystick virtual y HUD | OpenCV, MediaPipe Hands |
-| `voz.py` | Captura, transcripción y respaldo de voz | Vosk, `sounddevice`, SpeechRecognition |
-| `nlu.py` | Interpretación opcional de frases naturales | Gemini API |
-| `launcher.py` | Configuración, detección y lanzamiento del juego | Steam, Proton, `psutil`, JSON |
-| `game.py` | Traducción a teclado, ratón, capturas y comandos | PyAutoGUI, PyDirectInput |
+| `src/main.py` | Punto de entrada, argumentos, ciclo de vida y apagado seguro | `threading`, señales del sistema |
+| `src/config.py` | Parámetros de cámara, interacción, juego y variables `.env` | Python |
+| `src/state.py` | Estado compartido seguro entre cámara, voz y salida | `threading.Lock`, `Event` |
+| `src/gestos.py` | Landmarks, suavizado, gestos, joystick virtual y HUD | OpenCV, MediaPipe Hands |
+| `src/voz.py` | Captura, transcripción y respaldo de voz | Vosk, `sounddevice`, SpeechRecognition |
+| `src/nlu.py` | Interpretación opcional de frases naturales | Gemini API |
+| `src/launcher.py` | Configuración, detección y lanzamiento del juego | Steam, Proton, `psutil`, JSON |
+| `src/game.py` | Traducción a teclado, ratón, capturas y comandos | PyAutoGUI, PyDirectInput |
 | `setup.sh` / `setup.bat` | Instalación y verificación del entorno | Shell / Batch |
-| `testvoz.py` | Diagnóstico del micrófono y reconocimiento | Python |
+| `tests/testvoz.py` | Diagnóstico del micrófono y reconocimiento | Python |
 
 ## Modos De Interacción
 
@@ -125,7 +150,7 @@ La ruta utilizada durante las pruebas es:
 Configuración del juego:
 
 ```bash
-venv/bin/python main.py --config
+venv/bin/python src/main.py --config
 ```
 
 Selecciona la opción `1` e introduce la ruta del ejecutable. Para el movimiento se recomienda configurar `W`, `A`, `S`, `D`; para las acciones se utilizan por defecto `Espacio`, `F`, `V` y las teclas `1` a `5`.
@@ -159,19 +184,19 @@ Se recomienda Python 3.12. La versión de MediaPipe utilizada debe estar entre `
 ## Ejecución
 
 ```bash
-venv/bin/python main.py
+venv/bin/python src/main.py
 ```
 
 Para cambiar el juego o activar Modo Libre:
 
 ```bash
-venv/bin/python main.py --config
+venv/bin/python src/main.py --config
 ```
 
 Si el panel se congela y `Ctrl+C` no llega a la terminal, abre otra terminal y ejecuta:
 
 ```bash
-venv/bin/python main.py --stop
+venv/bin/python src/main.py --stop
 ```
 
 Este comando detiene únicamente el controlador y libera la cámara; no cierra Steam ni Guild Wars 2.
@@ -179,7 +204,7 @@ Este comando detiene únicamente el controlador y libera la cámara; no cierra S
 Para probar solo el reconocimiento de voz:
 
 ```bash
-venv/bin/python testvoz.py
+PYTHONPATH=src venv/bin/python tests/testvoz.py
 ```
 
 ## Configuración
@@ -220,7 +245,7 @@ GEMINI_MODEL=auto
 
 - La palma abierta libera de inmediato clics y teclas mantenidas.
 - `P` pausa el envío de eventos sin cerrar la cámara.
-- `Q`, `X`, `Ctrl+C` y `main.py --stop` detienen el controlador.
+- `Q`, `X`, `Ctrl+C` y `src/main.py --stop` detienen el controlador.
 - La ventana OpenCV se ejecuta en el hilo principal para evitar bloqueos al cambiar el foco con Proton.
 - Las entradas se envían como teclado y ratón; no se accede a memoria ni APIs internas del juego.
 - `screenshots/`, `.env`, `user_config.json`, `.controller.pid` y el entorno virtual no se suben al repositorio.

@@ -52,9 +52,9 @@ def take_screenshot():
     """Toma una captura de pantalla con timestamp en la carpeta screenshots/."""
     if input_engine is None:
         return
-    os.makedirs("screenshots", exist_ok=True)
+    os.makedirs(config.SCREENSHOTS_DIR, exist_ok=True)
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    screenshot_path = os.path.join("screenshots", f"screenshot_{timestamp}.png")
+    screenshot_path = os.path.join(config.SCREENSHOTS_DIR, f"screenshot_{timestamp}.png")
     try:
         import pyautogui
         pyautogui.screenshot(screenshot_path)

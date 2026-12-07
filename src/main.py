@@ -11,7 +11,10 @@ from gestos import reconocer_gestos, inicializar_camara
 from launcher import verificar_o_configurar_juego
 from game import controlar_juego_loop, set_mouse_up, release_all_keys
 
-PID_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".controller.pid")
+PID_FILE = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    ".controller.pid",
+)
 
 
 def _limpiar_pid():
